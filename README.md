@@ -25,7 +25,7 @@ CourseNest is a full-stack course enrollment platform where students can discove
 |---|---|---|
 | Admin | admin@coursenest.com | `Admin@123` |
 | Instructor | instructor@coursenest.com | `Instructor@123` |
-| Student | student@coursenest.com | `Instructor@123` |
+| Student | student@coursenest.com | `Student@123` |
 
 These accounts are intended for demonstration and assessment purposes only.
 
