@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,7 +8,6 @@ import {
   GraduationCap,
   Menu,
   X,
-  ChevronDown,
   LayoutDashboard,
   LogOut,
 } from 'lucide-react';
@@ -23,12 +22,42 @@ export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
+  const profileRef = useRef<HTMLDivElement>(null);
+
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
 
   const { user, isPending, isError } = useAuth();
 
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        profileRef.current &&
+        !profileRef.current.contains(event.target as Node)
+      ) {
+        setProfileOpen(false);
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setProfileOpen(false);
+        setIsOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  // Logout
   const logoutMutation = useMutation({
     mutationFn: async () => {
       const response = await fetch('/api/auth/logout', {
@@ -102,20 +131,23 @@ export default function Navbar() {
               Unable to load profile
             </span>
           ) : user ? (
-            <div className="relative">
+            <div ref={profileRef} className="relative">
               {/* Profile Button */}
               <button
                 type="button"
                 onClick={() => setProfileOpen(!profileOpen)}
                 aria-expanded={profileOpen}
-                className="flex items-center gap-3"
+                aria-controls="profile-dropdown"
+                className={`flex items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-200 hover:bg-indigo-50 ${
+                  profileOpen ? 'bg-indigo-50' : ''
+                }`}
               >
-                <div className="flex size-10 items-center justify-center rounded-full bg-indigo-100 font-bold text-primary">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-primary">
                   {user.name.charAt(0).toUpperCase()}
                 </div>
 
                 <div className="text-left">
-                  <p className="text-sm font-semibold text-heading">
+                  <p className="max-w-36 truncate text-sm font-semibold text-heading">
                     {user.name}
                   </p>
 
@@ -123,52 +155,55 @@ export default function Navbar() {
                     {user.role.toLowerCase()}
                   </p>
                 </div>
-
-                <ChevronDown size={17} />
               </button>
 
               {/* Profile Dropdown */}
-              {profileOpen && (
-                <div className="absolute right-0 mt-4 w-60 rounded-xl border border-border bg-white p-2 shadow-lg">
-                  <div className="border-b border-border px-3 py-3">
-                    <p className="font-semibold text-heading">
-                      {user.name}
-                    </p>
+              <div
+                id="profile-dropdown"
+                className={`absolute right-0 mt-3 w-60 origin-top-right rounded-xl border border-border bg-white p-2 shadow-lg transition-all duration-200 ${
+                  profileOpen
+                    ? 'visible translate-y-0 scale-100 opacity-100'
+                    : 'invisible -translate-y-2 scale-95 opacity-0'
+                }`}
+              >
+                <div className="border-b border-border px-3 py-3">
+                  <p className="truncate font-semibold text-heading">
+                    {user.name}
+                  </p>
 
-                    <p className="mt-1 truncate text-sm text-muted">
-                      {user.email}
-                    </p>
-                  </div>
-
-                  <Link
-                    href="/dashboard"
-                    onClick={() => setProfileOpen(false)}
-                    className="mt-2 flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium hover:bg-indigo-50 hover:text-primary"
-                  >
-                    <LayoutDashboard size={18} />
-                    Dashboard
-                  </Link>
-
-                  <button
-                    type="button"
-                    disabled={logoutMutation.isPending}
-                    onClick={() => logoutMutation.mutate()}
-                    className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-danger hover:bg-red-50 disabled:opacity-50"
-                  >
-                    <LogOut size={18} />
-
-                    {logoutMutation.isPending
-                      ? 'Logging out...'
-                      : 'Logout'}
-                  </button>
-
-                  {logoutMutation.isError && (
-                    <p className="px-3 py-2 text-sm text-danger">
-                      {logoutMutation.error.message}
-                    </p>
-                  )}
+                  <p className="mt-1 truncate text-sm text-muted">
+                    {user.email}
+                  </p>
                 </div>
-              )}
+
+                <Link
+                  href="/dashboard"
+                  onClick={() => setProfileOpen(false)}
+                  className="mt-2 flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors hover:bg-indigo-50 hover:text-primary"
+                >
+                  <LayoutDashboard size={18} />
+                  Dashboard
+                </Link>
+
+                <button
+                  type="button"
+                  disabled={logoutMutation.isPending}
+                  onClick={() => logoutMutation.mutate()}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-danger transition-colors hover:bg-red-50 disabled:opacity-50"
+                >
+                  <LogOut size={18} />
+
+                  {logoutMutation.isPending
+                    ? 'Logging out...'
+                    : 'Logout'}
+                </button>
+
+                {logoutMutation.isError && (
+                  <p className="px-3 py-2 text-sm text-danger">
+                    {logoutMutation.error.message}
+                  </p>
+                )}
+              </div>
             </div>
           ) : (
             <>
@@ -230,7 +265,7 @@ export default function Navbar() {
               ) : user ? (
                 <>
                   <div className="flex items-center gap-3">
-                    <div className="flex size-10 items-center justify-center rounded-full bg-indigo-100 font-bold text-primary">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-primary">
                       {user.name.charAt(0).toUpperCase()}
                     </div>
 

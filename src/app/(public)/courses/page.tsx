@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
   Search,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import CourseCard from '@/components/courses/CourseCard';
 import type { Course } from '@/types/course';
+import { categories } from '@/validations/course.validation';
 
 interface CoursesData {
   courses: Course[];
@@ -22,21 +24,41 @@ interface CoursesData {
   };
 }
 
-const categories = [
-  'Web Development',
-  'Programming',
-  'Design',
-  'Marketing',
-  'Business',
-  'Data Science',
-];
-
 export default function CoursesPage() {
+  return (
+    <Suspense
+      fallback={
+        <p className="container py-16">
+          Loading courses...
+        </p>
+      }
+    >
+      <CourseList />
+    </Suspense>
+  );
+}
+
+function CourseList() {
+  const params = useSearchParams();
+
+  const selected = params.get('category') || '';
+
+  const category = categories.includes(selected)
+    ? selected
+    : '';
+
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('');
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
+
+  function setCategory(value: string) {
+    const url = value
+      ? `/courses?category=${encodeURIComponent(value)}`
+      : '/courses';
+
+    window.history.replaceState(null, '', url);
+  }
 
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['courses', search, category, sort, page],
@@ -107,7 +129,9 @@ export default function CoursesPage() {
                 aria-label="Search courses"
                 value={searchInput}
                 maxLength={100}
-                onChange={(event) => setSearchInput(event.target.value)}
+                onChange={(event) =>
+                  setSearchInput(event.target.value)
+                }
                 className="min-w-0 flex-1 rounded-lg border border-border px-4 py-3 text-sm outline-none focus:border-primary"
               />
 

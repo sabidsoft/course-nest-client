@@ -63,11 +63,11 @@ export default function CourseCard({ course }: CourseCardProps) {
 
       {/* Course Information */}
       <div className="flex flex-1 flex-col p-5">
-        <h3 className="line-clamp-2 text-xl font-bold text-heading transition-colors group-hover:text-primary">
+        <h3 className="line-clamp-2 text-xl font-bold text-heading transition-colors group-hover:text-primary md:min-h-14">
           {course.title}
         </h3>
 
-        <p className="mt-3 line-clamp-2 text-sm leading-6 text-muted">
+        <p className="mt-3 line-clamp-2 text-sm leading-6 text-muted md:min-h-12">
           {course.description}
         </p>
 

@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { useAuth } from '@/hooks/useAuth';
 import {
   ArrowRight,
   BookOpen,
@@ -16,7 +19,7 @@ const categories = [
     color: 'bg-indigo-100 text-indigo-600',
   },
   {
-    title: 'UI/UX Design',
+    title: 'Design',
     description: 'Design better experiences',
     icon: Palette,
     color: 'bg-orange-100 text-orange-600',
@@ -30,6 +33,8 @@ const categories = [
 ];
 
 export default function Hero() {
+  const { user, isPending } = useAuth();
+
   return (
     <section className="overflow-hidden bg-linear-to-br from-indigo-50 via-white to-indigo-50">
       <div className="container grid items-center gap-14 py-16 lg:grid-cols-2 lg:py-24">
@@ -63,10 +68,20 @@ export default function Hero() {
             </Link>
 
             <Link
-              href="/register"
+              href={
+                user
+                  ? '/dashboard'
+                  : isPending
+                    ? '#featured'
+                    : '/register'
+              }
               className="inline-flex items-center justify-center rounded-xl border border-border bg-white px-6 py-4 text-sm font-semibold text-heading transition-colors hover:border-primary hover:text-primary"
             >
-              Get Started Free
+              {user
+                ? 'My Dashboard'
+                : isPending
+                  ? 'Featured Courses'
+                  : 'Create Account'}
             </Link>
           </div>
 
@@ -87,15 +102,15 @@ export default function Hero() {
         <div className="relative mx-auto w-full max-w-lg">
           <div className="absolute inset-0 rotate-6 rounded-3xl bg-indigo-200" />
 
-          <div className="relative rounded-3xl bg-primary p-6 shadow-xl sm:p-9">
+          <div className="relative rounded-3xl bg-primary p-4 shadow-xl sm:p-9">
             <div className="mb-7 flex items-center justify-between">
               <div>
-                <p className="text-sm text-indigo-200">
-                  Find your passion
+                <p className="text-sm text-indigo-100">
+                  Explore by subject
                 </p>
 
                 <h2 className="mt-1 text-2xl font-bold text-white">
-                  Start Learning
+                  Browse Categories
                 </h2>
               </div>
 
@@ -106,9 +121,10 @@ export default function Hero() {
 
             <div className="space-y-4">
               {categories.map((category) => (
-                <div
+                <Link
                   key={category.title}
-                  className="flex items-center gap-4 rounded-2xl bg-white p-4"
+                  href={`/courses?category=${encodeURIComponent(category.title)}`}
+                  className="group flex items-center gap-3 rounded-2xl bg-white p-4 transition-colors hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <div className={`rounded-xl p-3 ${category.color}`}>
                     <category.icon size={24} />
@@ -123,7 +139,12 @@ export default function Hero() {
                       {category.description}
                     </p>
                   </div>
-                </div>
+
+                  <ArrowRight
+                    size={18}
+                    className="ml-auto shrink-0 text-primary transition-transform group-hover:translate-x-1"
+                  />
+                </Link>
               ))}
             </div>
           </div>
