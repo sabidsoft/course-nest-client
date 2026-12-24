@@ -62,7 +62,27 @@ export default function LoginPage() {
     onSuccess: (user) => {
       queryClient.setQueryData(['auth-user'], user);
 
-      router.replace('/');
+      const params = new URLSearchParams(window.location.search);
+      const redirect = params.get('redirect');
+
+      const dashboard = `/dashboard/${user.role.toLowerCase()}`;
+
+      if (redirect) {
+        const isOwnDashboard =
+          redirect === dashboard ||
+          redirect.startsWith(`${dashboard}/`);
+
+        const isCheckout =
+          user.role === 'STUDENT' &&
+          redirect.startsWith('/checkout/');
+
+        if (isOwnDashboard || isCheckout) {
+          router.replace(redirect);
+          return;
+        }
+      }
+
+      router.replace(dashboard);
     },
   });
 

@@ -11,7 +11,7 @@ interface User {
 }
 
 export function useAuth() {
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending, isError, error } = useQuery({
     queryKey: ['auth-user'],
 
     queryFn: async (): Promise<User | null> => {
@@ -23,15 +23,20 @@ export function useAuth() {
         return null;
       }
 
+      if (response.status === 429) {
+        throw new Error('Too many requests. Please try again later.');
+      }
+
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error('Failed to load user');
+        throw new Error(result.message || 'Failed to load user');
       }
 
       return result.data;
     },
 
+    staleTime: 60 * 1000,
     retry: false,
   });
 
@@ -39,5 +44,6 @@ export function useAuth() {
     user: data,
     isPending,
     isError,
+    error,
   };
 }
