@@ -14,6 +14,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
+import ConfirmModal, {
+  type Confirmation,
+} from '@/components/shared/ConfirmModal';
 
 interface User {
   id: string;
@@ -41,6 +44,9 @@ export default function ManageUsersPage() {
   const client = useQueryClient();
 
   const [search, setSearch] = useState('');
+
+  const [confirmation, setConfirmation] =
+    useState<Confirmation | null>(null);
 
   // Get All Users
   const users = useQuery({
@@ -253,17 +259,21 @@ export default function ManageUsersPage() {
                         onChange={(event) => {
                           const role = event.target.value;
 
-                          const confirmed = window.confirm(
-                            `Change ${item.name}'s role to ${role}?`
-                          );
+                          setConfirmation({
+                            title: 'Change user role?',
 
-                          if (confirmed) {
-                            update.mutate({
-                              id: item.id,
-                              action: 'role',
-                              role,
-                            });
-                          }
+                            message: `Change ${item.name}'s role to ${role}?`,
+
+                            confirmText: 'Change role',
+
+                            onConfirm: () => {
+                              update.mutate({
+                                id: item.id,
+                                action: 'role',
+                                role,
+                              });
+                            },
+                          });
                         }}
                       >
                         <option value="STUDENT">
@@ -287,7 +297,7 @@ export default function ManageUsersPage() {
                       ).toLocaleDateString('en-GB')}
                     </td>
 
-                    {/* Status */}
+                    {/* Account Status */}
                     <td className="px-6 py-5">
                       <span
                         className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
@@ -310,17 +320,23 @@ export default function ManageUsersPage() {
                             : 'bg-red-50 text-danger'
                         }`}
                         onClick={() => {
-                          const confirmed = window.confirm(
-                            `${action} ${item.name}?`
-                          );
+                          setConfirmation({
+                            title: `${action} user?`,
 
-                          if (confirmed) {
-                            update.mutate({
-                              id: item.id,
-                              action: 'block',
-                              isBlocked: !item.isBlocked,
-                            });
-                          }
+                            message: `${action} access for ${item.name}?`,
+
+                            confirmText: action,
+
+                            danger: !item.isBlocked,
+
+                            onConfirm: () => {
+                              update.mutate({
+                                id: item.id,
+                                action: 'block',
+                                isBlocked: !item.isBlocked,
+                              });
+                            },
+                          });
                         }}
                       >
                         {item.isBlocked ? (
@@ -339,6 +355,14 @@ export default function ManageUsersPage() {
           </table>
         )}
       </div>
+
+      {/* Confirmation Modal */}
+      {confirmation && (
+        <ConfirmModal
+          action={confirmation}
+          onClose={() => setConfirmation(null)}
+        />
+      )}
     </section>
   );
 }

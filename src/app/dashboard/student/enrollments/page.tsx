@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -7,10 +8,16 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useEnrollments } from '@/hooks/useEnrollments';
+import ConfirmModal, {
+  type Confirmation,
+} from '@/components/shared/ConfirmModal';
 
 export default function MyEnrollments() {
   const mine = useEnrollments();
   const queryClient = useQueryClient();
+
+  const [confirmation, setConfirmation] =
+    useState<Confirmation | null>(null);
 
   // Cancel or Delete Enrollment
   const update = useMutation({
@@ -154,7 +161,9 @@ export default function MyEnrollments() {
                 View Course
               </Link>
 
-              {['PENDING', 'CHECKOUT'].includes(item.status) && (
+              {['PENDING', 'CHECKOUT'].includes(
+                item.status
+              ) && (
                 <Link
                   className="text-primary"
                   href={`/checkout/${item.courseId}`}
@@ -178,16 +187,24 @@ export default function MyEnrollments() {
                   className="text-danger disabled:opacity-50"
                   disabled={update.isPending}
                   onClick={() => {
-                    const confirmed = window.confirm(
-                      'Cancel this enrollment?'
-                    );
+                    setConfirmation({
+                      title: 'Cancel enrollment?',
 
-                    if (confirmed) {
-                      update.mutate({
-                        id: item.id,
-                        cancel: true,
-                      });
-                    }
+                      message: `Cancel your enrollment in "${item.course.title}"?`,
+
+                      confirmText: 'Cancel enrollment',
+
+                      cancelText: 'Keep enrollment',
+
+                      danger: true,
+
+                      onConfirm: () => {
+                        update.mutate({
+                          id: item.id,
+                          cancel: true,
+                        });
+                      },
+                    });
                   }}
                 >
                   {update.isPending &&
@@ -204,16 +221,22 @@ export default function MyEnrollments() {
                     className="text-danger disabled:opacity-50"
                     disabled={update.isPending}
                     onClick={() => {
-                      const confirmed = window.confirm(
-                        'Permanently delete this enrollment?'
-                      );
+                      setConfirmation({
+                        title: 'Delete enrollment?',
 
-                      if (confirmed) {
-                        update.mutate({
-                          id: item.id,
-                          cancel: false,
-                        });
-                      }
+                        message: `Permanently delete the cancelled enrollment for "${item.course.title}"?`,
+
+                        confirmText: 'Delete enrollment',
+
+                        danger: true,
+
+                        onConfirm: () => {
+                          update.mutate({
+                            id: item.id,
+                            cancel: false,
+                          });
+                        },
+                      });
                     }}
                   >
                     {update.isPending &&
@@ -226,6 +249,14 @@ export default function MyEnrollments() {
           </article>
         ))}
       </div>
+
+      {/* Confirmation Modal */}
+      {confirmation && (
+        <ConfirmModal
+          action={confirmation}
+          onClose={() => setConfirmation(null)}
+        />
+      )}
     </section>
   );
 }

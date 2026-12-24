@@ -10,6 +10,9 @@ import {
 } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import CourseForm from '@/components/courses/CourseForm';
+import ConfirmModal, {
+  type Confirmation,
+} from '@/components/shared/ConfirmModal';
 import type { Course } from '@/types/course';
 
 type MyCourse = Omit<Course, 'instructor'>;
@@ -18,7 +21,12 @@ export default function MyCoursesPage() {
   const { user } = useAuth();
   const client = useQueryClient();
 
-  const [editing, setEditing] = useState<MyCourse | null>(null);
+  const [editing, setEditing] = useState<MyCourse | null>(
+    null
+  );
+
+  const [confirmation, setConfirmation] =
+    useState<Confirmation | null>(null);
 
   // Get Instructor Courses
   const courses = useQuery({
@@ -28,6 +36,7 @@ export default function MyCoursesPage() {
 
     queryFn: async (): Promise<MyCourse[]> => {
       const response = await fetch('/api/courses/mine', {
+        credentials: 'include',
         cache: 'no-store',
       });
 
@@ -48,6 +57,7 @@ export default function MyCoursesPage() {
     mutationFn: async (id: string) => {
       const response = await fetch('/api/courses/' + id, {
         method: 'DELETE',
+        credentials: 'include',
       });
 
       const result = await response.json().catch(() => null);
@@ -183,6 +193,7 @@ export default function MyCoursesPage() {
                 ৳{course.price.toLocaleString('en-US')}
               </span>
 
+              {/* Edit Button */}
               <button
                 type="button"
                 className="text-primary"
@@ -192,21 +203,26 @@ export default function MyCoursesPage() {
                 Edit
               </button>
 
+              {/* Delete Button */}
               <button
                 type="button"
                 className="text-danger"
                 disabled={remove.isPending}
                 onClick={() => {
-                  const confirmed = window.confirm(
-                    `Delete "${course.title}" permanently?`
-                  );
+                  setConfirmation({
+                    title: 'Delete course?',
+                    message: `Delete "${course.title}" permanently?`,
+                    confirmText: 'Delete course',
+                    danger: true,
 
-                  if (confirmed) {
-                    remove.mutate(course.id);
-                  }
+                    onConfirm: () => {
+                      remove.mutate(course.id);
+                    },
+                  });
                 }}
               >
-                {remove.isPending && remove.variables === course.id
+                {remove.isPending &&
+                remove.variables === course.id
                   ? 'Deleting...'
                   : 'Delete'}
               </button>
@@ -214,6 +230,14 @@ export default function MyCoursesPage() {
           </article>
         ))}
       </div>
+
+      {/* Confirmation Modal */}
+      {confirmation && (
+        <ConfirmModal
+          action={confirmation}
+          onClose={() => setConfirmation(null)}
+        />
+      )}
     </section>
   );
 }

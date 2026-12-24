@@ -8,16 +8,22 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
+import ConfirmModal, {
+  type Confirmation,
+} from '@/components/shared/ConfirmModal';
 
 interface Enrollment {
   id: string;
+
   student: {
     name: string;
     email: string;
   };
+
   course: {
     title: string;
   };
+
   status: 'PAID' | 'COMPLETED';
   createdAt: string;
 }
@@ -28,6 +34,9 @@ export default function EnrolledStudentsPage() {
 
   const [search, setSearch] = useState('');
 
+  const [confirmation, setConfirmation] =
+    useState<Confirmation | null>(null);
+
   // Get Enrolled Students
   const enrollments = useQuery({
     queryKey: ['instructor-students', user?.id],
@@ -35,10 +44,13 @@ export default function EnrolledStudentsPage() {
     enabled: user?.role === 'INSTRUCTOR',
 
     queryFn: async (): Promise<Enrollment[]> => {
-      const response = await fetch('/api/enrollments/instructor', {
-        credentials: 'include',
-        cache: 'no-store',
-      });
+      const response = await fetch(
+        '/api/enrollments/instructor',
+        {
+          credentials: 'include',
+          cache: 'no-store',
+        }
+      );
 
       const result = await response.json().catch(() => null);
 
@@ -67,7 +79,8 @@ export default function EnrolledStudentsPage() {
 
       if (!response.ok || !result?.success) {
         throw new Error(
-          result?.message || 'Could not complete enrollment.'
+          result?.message ||
+            'Could not complete enrollment.'
         );
       }
     },
@@ -115,10 +128,11 @@ export default function EnrolledStudentsPage() {
   // Search Students
   const keyword = search.trim().toLowerCase();
 
-  const rows = enrollments.data.filter(({ student, course }) =>
-    [student.name, student.email, course.title].some((text) =>
-      text.toLowerCase().includes(keyword)
-    )
+  const rows = enrollments.data.filter(
+    ({ student, course }) =>
+      [student.name, student.email, course.title].some(
+        (text) => text.toLowerCase().includes(keyword)
+      )
   );
 
   return (
@@ -133,7 +147,9 @@ export default function EnrolledStudentsPage() {
         aria-label="Search students or courses"
         placeholder="Search by name, email or course"
         value={search}
-        onChange={(event) => setSearch(event.target.value)}
+        onChange={(event) =>
+          setSearch(event.target.value)
+        }
         className="w-full max-w-md rounded-lg border border-border bg-white p-3 text-sm focus:outline-primary"
       />
 
@@ -171,9 +187,9 @@ export default function EnrolledStudentsPage() {
 
               <p className="mt-1 text-muted">
                 Enrolled{' '}
-                {new Date(row.createdAt).toLocaleDateString(
-                  'en-GB'
-                )}
+                {new Date(
+                  row.createdAt
+                ).toLocaleDateString('en-GB')}
               </p>
             </div>
 
@@ -189,13 +205,17 @@ export default function EnrolledStudentsPage() {
                     disabled={complete.isPending}
                     className="rounded-lg bg-primary px-4 py-2 text-white hover:bg-primary-hover disabled:opacity-50"
                     onClick={() => {
-                      const confirmed = window.confirm(
-                        `Mark "${row.course.title}" complete for ${row.student.name}? This cannot be undone.`
-                      );
+                      setConfirmation({
+                        title: 'Mark course as completed?',
 
-                      if (confirmed) {
-                        complete.mutate(row.id);
-                      }
+                        message: `Mark "${row.course.title}" complete for ${row.student.name}? This cannot be undone.`,
+
+                        confirmText: 'Mark completed',
+
+                        onConfirm: () => {
+                          complete.mutate(row.id);
+                        },
+                      });
                     }}
                   >
                     {complete.isPending &&
@@ -213,6 +233,14 @@ export default function EnrolledStudentsPage() {
           </article>
         ))}
       </div>
+
+      {/* Confirmation Modal */}
+      {confirmation && (
+        <ConfirmModal
+          action={confirmation}
+          onClose={() => setConfirmation(null)}
+        />
+      )}
     </section>
   );
 }
