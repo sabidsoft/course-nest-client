@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
+import { Toaster } from 'sonner';
 import QueryProvider from '@/providers/QueryProvider';
 import './globals.css';
 
@@ -26,6 +27,13 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${plusJakartaSans.className} antialiased`}>
         <QueryProvider>{children}</QueryProvider>
+
+        <Toaster
+          position="top-right"
+          richColors
+          closeButton
+          duration={3500}
+        />
       </body>
     </html>
   );

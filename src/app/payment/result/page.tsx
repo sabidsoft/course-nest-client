@@ -1,15 +1,19 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   CircleCheck,
   CircleX,
   Clock,
   LoaderCircle,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { z } from 'zod';
 import PrivateRoute from '@/components/shared/PrivateRoute';
 import { useAuth } from '@/hooks/useAuth';
@@ -39,13 +43,15 @@ function PaymentResult() {
       (params.has('status') ? savedPaymentId : null)
   ).data;
 
+  // Verify Payment
   const verify = useQuery({
     queryKey: ['payment-result', user?.id, paymentId],
 
     enabled: Boolean(paymentId),
 
     retry: false,
-
+    gcTime: 0,
+    refetchOnReconnect: false,
     refetchOnWindowFocus: false,
 
     queryFn: async (): Promise<string> => {
@@ -57,11 +63,11 @@ function PaymentResult() {
         }
       );
 
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
-      if (!response.ok || !result.success) {
+      if (!response.ok || !result?.success) {
         throw new Error(
-          result.message || 'Payment verification failed'
+          result?.message || 'Payment verification failed'
         );
       }
 
@@ -77,9 +83,57 @@ function PaymentResult() {
     },
   });
 
+  const status = verify.data;
+
+  // Payment Toast
+  useEffect(() => {
+    if (
+      !paymentId ||
+      verify.isFetching ||
+      verify.isPending
+    ) {
+      return;
+    }
+
+    const options = {
+      id: 'payment-' + paymentId,
+    };
+
+    if (verify.isError) {
+      toast.error(
+        'Could not verify payment. Check again before paying.',
+        options
+      );
+    } else if (status === 'PAID') {
+      toast.success(
+        'Payment verified. Enrollment confirmed.',
+        options
+      );
+    } else if (status === 'FAILED') {
+      toast.error('Payment failed.', options);
+    } else if (status === 'REVIEW') {
+      toast.warning(
+        'Payment under review. Do not pay again.',
+        options
+      );
+    } else {
+      toast.info(
+        'Payment pending. Check again before paying.',
+        options
+      );
+    }
+  }, [
+    paymentId,
+    status,
+    verify.isFetching,
+    verify.isPending,
+    verify.isError,
+  ]);
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="w-full max-w-lg rounded-2xl border border-border bg-white p-8 text-center shadow-lg">
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <div className="w-full max-w-lg rounded-2xl border border-border bg-white p-8 text-center shadow-sm">
+        {/* Missing Payment ID */}
         {!paymentId ? (
           <>
             <Clock
@@ -97,6 +151,7 @@ function PaymentResult() {
           </>
         ) : verify.isFetching ? (
           <>
+            {/* Loading State */}
             <LoaderCircle
               size={64}
               className="mx-auto animate-spin text-primary"
@@ -112,6 +167,7 @@ function PaymentResult() {
           </>
         ) : verify.isError ? (
           <>
+            {/* Verification Error */}
             <CircleX
               size={64}
               className="mx-auto text-danger"
@@ -125,8 +181,9 @@ function PaymentResult() {
               Please check your payment status before paying again.
             </p>
           </>
-        ) : verify.data === 'PAID' ? (
+        ) : status === 'PAID' ? (
           <>
+            {/* Successful Payment */}
             <CircleCheck
               size={72}
               className="mx-auto text-success"
@@ -140,8 +197,9 @@ function PaymentResult() {
               Your course enrollment has been confirmed.
             </p>
           </>
-        ) : verify.data === 'FAILED' ? (
+        ) : status === 'FAILED' ? (
           <>
+            {/* Failed Payment */}
             <CircleX
               size={72}
               className="mx-auto text-danger"
@@ -157,13 +215,14 @@ function PaymentResult() {
           </>
         ) : (
           <>
+            {/* Pending or Review */}
             <Clock
               size={72}
               className="mx-auto text-warning"
             />
 
             <h1 className="mt-5 text-2xl font-bold">
-              {verify.data === 'REVIEW'
+              {status === 'REVIEW'
                 ? 'Payment Under Review'
                 : 'Payment Pending'}
             </h1>
@@ -175,13 +234,14 @@ function PaymentResult() {
           </>
         )}
 
+        {/* Actions */}
         <div className="mt-8 flex flex-col gap-3">
           {paymentId &&
-            verify.data !== 'PAID' &&
+            status !== 'PAID' &&
             !verify.isFetching && (
               <button
                 onClick={() => verify.refetch()}
-                className="rounded-lg border border-primary px-5 py-3 font-semibold text-primary"
+                className="rounded-lg border border-primary px-5 py-3 font-semibold text-primary hover:bg-indigo-50"
               >
                 Check Again
               </button>
@@ -196,7 +256,7 @@ function PaymentResult() {
 
           <Link
             href="/dashboard/student/payments"
-            className="rounded-lg border border-border px-5 py-3 font-semibold text-heading"
+            className="rounded-lg border border-border px-5 py-3 font-semibold text-heading hover:bg-slate-50"
           >
             Payment History
           </Link>

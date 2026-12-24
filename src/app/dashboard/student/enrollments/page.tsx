@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { toast } from 'sonner';
 import {
   useMutation,
   useQueryClient,
@@ -11,6 +12,7 @@ export default function MyEnrollments() {
   const mine = useEnrollments();
   const queryClient = useQueryClient();
 
+  // Cancel or Delete Enrollment
   const update = useMutation({
     mutationFn: async ({
       id,
@@ -28,13 +30,27 @@ export default function MyEnrollments() {
         credentials: 'include',
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Request failed');
+      if (!response.ok || !result?.success) {
+        throw new Error(
+          result?.message || 'Request failed'
+        );
       }
 
       return result.message;
+    },
+
+    onSuccess: (_, action) => {
+      toast.success(
+        action.cancel
+          ? 'Enrollment cancelled.'
+          : 'Enrollment deleted.'
+      );
+    },
+
+    onError: (error) => {
+      toast.error(error.message);
     },
 
     onSettled: async () => {
@@ -48,18 +64,22 @@ export default function MyEnrollments() {
     },
   });
 
+  // Loading State
   if (mine.isPending) {
-    return <p className="text-muted">Loading enrollments...</p>;
+    return <p role="status">Loading enrollments...</p>;
   }
 
+  // Error State
   if (mine.isError) {
     return (
-      <div className="py-16 text-center">
-        <p className="text-danger">Failed to load enrollments.</p>
+      <div className="py-20 text-center">
+        <p className="text-danger">
+          Failed to load enrollments.
+        </p>
 
         <button
           onClick={() => mine.refetch()}
-          className="mt-4 font-semibold text-primary"
+          className="mt-4 rounded-lg bg-primary px-5 py-3 text-white"
         >
           Try Again
         </button>
@@ -69,9 +89,9 @@ export default function MyEnrollments() {
 
   return (
     <section className="space-y-6">
-      {/* Header */}
+      {/* Page Header */}
       <div>
-        <h2 className="text-2xl font-bold text-heading sm:text-3xl">
+        <h2 className="text-2xl font-bold sm:text-3xl">
           My Enrollments
         </h2>
 
@@ -79,18 +99,6 @@ export default function MyEnrollments() {
           Manage your enrolled courses and payment progress.
         </p>
       </div>
-
-      {update.error && (
-        <p className="rounded-lg bg-red-50 p-4 text-danger">
-          {update.error.message}
-        </p>
-      )}
-
-      {update.isSuccess && (
-        <p className="rounded-lg bg-green-50 p-4 text-success">
-          {update.data}
-        </p>
-      )}
 
       {/* Empty State */}
       {mine.data.length === 0 && (
@@ -115,6 +123,7 @@ export default function MyEnrollments() {
             key={item.id}
             className="rounded-2xl border border-border bg-white p-6"
           >
+            {/* Enrollment Status */}
             <span
               className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
                 item.status === 'PAID'
@@ -129,14 +138,17 @@ export default function MyEnrollments() {
               {item.status}
             </span>
 
+            {/* Course Title */}
             <h3 className="mt-5 text-lg font-bold text-heading">
               {item.course.title}
             </h3>
 
+            {/* Course Price */}
             <p className="mt-3 text-xl font-bold text-primary">
               ৳{item.amount.toLocaleString('en-US')}
             </p>
 
+            {/* Actions */}
             <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-border pt-5 text-sm font-semibold">
               <Link href={`/courses/${item.courseId}`}>
                 View Course
@@ -163,7 +175,7 @@ export default function MyEnrollments() {
               {/* Cancel Enrollment */}
               {item.status === 'PENDING' && (
                 <button
-                  className="text-danger"
+                  className="text-danger disabled:opacity-50"
                   disabled={update.isPending}
                   onClick={() => {
                     const confirmed = window.confirm(
@@ -178,7 +190,10 @@ export default function MyEnrollments() {
                     }
                   }}
                 >
-                  Cancel
+                  {update.isPending &&
+                  update.variables?.id === item.id
+                    ? 'Cancelling...'
+                    : 'Cancel'}
                 </button>
               )}
 
@@ -186,7 +201,7 @@ export default function MyEnrollments() {
               {item.status === 'CANCELLED' &&
                 item.payments.length === 0 && (
                   <button
-                    className="text-danger"
+                    className="text-danger disabled:opacity-50"
                     disabled={update.isPending}
                     onClick={() => {
                       const confirmed = window.confirm(
@@ -201,7 +216,10 @@ export default function MyEnrollments() {
                       }
                     }}
                   >
-                    Delete
+                    {update.isPending &&
+                    update.variables?.id === item.id
+                      ? 'Deleting...'
+                      : 'Delete'}
                   </button>
                 )}
             </div>

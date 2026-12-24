@@ -1,5 +1,6 @@
 'use client';
 
+import { toast } from 'sonner';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -20,7 +21,10 @@ interface CourseFormProps {
 const field =
   'mt-2 block w-full rounded-lg border border-border bg-white p-3 font-normal focus:outline-primary';
 
-export default function CourseForm({ course, onClose }: CourseFormProps) {
+export default function CourseForm({
+  course,
+  onClose,
+}: CourseFormProps) {
   const router = useRouter();
   const client = useQueryClient();
 
@@ -30,6 +34,7 @@ export default function CourseForm({ course, onClose }: CourseFormProps) {
     formState: { errors },
   } = useForm<CourseInput>({
     resolver: zodResolver(courseSchema),
+
     defaultValues: {
       title: course?.title ?? '',
       description: course?.description ?? '',
@@ -42,30 +47,63 @@ export default function CourseForm({ course, onClose }: CourseFormProps) {
 
   const save = useMutation({
     mutationFn: async (values: CourseInput) => {
-      const url = course ? '/api/courses/' + course.id : '/api/courses';
+      const url = course
+        ? '/api/courses/' + course.id
+        : '/api/courses';
+
       const response = await fetch(url, {
         method: course ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...values, imageUrl: values.imageUrl || null }),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ...values,
+          imageUrl: values.imageUrl || null,
+        }),
       });
-      const result = await response.json();
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Could not save course.');
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok || !result?.success) {
+        throw new Error(
+          result?.message || 'Could not save course.'
+        );
       }
     },
+
     onSuccess: async () => {
+      toast.success(
+        course
+          ? 'Course updated successfully'
+          : 'Course created successfully'
+      );
+
       for (const key of [
         'courses',
         'featured-courses',
         'course',
+        'checkout-course',
         'instructor-dashboard',
         'instructor-students',
       ]) {
-        client.invalidateQueries({ queryKey: [key] });
+        client.invalidateQueries({
+          queryKey: [key],
+        });
       }
-      await client.invalidateQueries({ queryKey: ['my-courses'] });
-      if (onClose) onClose();
-      else router.push('/dashboard/instructor/courses');
+
+      await client.invalidateQueries({
+        queryKey: ['my-courses'],
+      });
+
+      if (onClose) {
+        onClose();
+      } else {
+        router.push('/dashboard/instructor/courses');
+      }
+    },
+
+    onError: (error) => {
+      toast.error(error.message);
     },
   });
 
@@ -74,8 +112,10 @@ export default function CourseForm({ course, onClose }: CourseFormProps) {
       onSubmit={handleSubmit((values) => save.mutate(values))}
       className="grid gap-5 rounded-2xl border border-border bg-white p-5 text-sm font-semibold sm:grid-cols-2 sm:p-8"
     >
+      {/* Course Title */}
       <label className="sm:col-span-2">
         Course title
+
         <input
           {...register('title')}
           className={field}
@@ -83,25 +123,43 @@ export default function CourseForm({ course, onClose }: CourseFormProps) {
           required
           maxLength={150}
         />
-        <span className="text-danger">{errors.title?.message}</span>
+
+        <span className="text-danger">
+          {errors.title?.message}
+        </span>
       </label>
 
+      {/* Category */}
       <label>
         Category
-        <select {...register('category')} className={field} required>
+
+        <select
+          {...register('category')}
+          className={field}
+          required
+        >
           <option value="">Select a category</option>
+
           {course && !categories.includes(course.category) && (
-            <option value={course.category}>{course.category}</option>
+            <option value={course.category}>
+              {course.category}
+            </option>
           )}
+
           {categories.map((name) => (
             <option key={name}>{name}</option>
           ))}
         </select>
-        <span className="text-danger">{errors.category?.message}</span>
+
+        <span className="text-danger">
+          {errors.category?.message}
+        </span>
       </label>
 
+      {/* Price */}
       <label>
         Price (BDT)
+
         <input
           type="number"
           {...register('price', { valueAsNumber: true })}
@@ -112,11 +170,16 @@ export default function CourseForm({ course, onClose }: CourseFormProps) {
           step={1}
           required
         />
-        <span className="text-danger">{errors.price?.message}</span>
+
+        <span className="text-danger">
+          {errors.price?.message}
+        </span>
       </label>
 
+      {/* Duration */}
       <label>
         Duration
+
         <input
           {...register('duration')}
           className={field}
@@ -124,22 +187,32 @@ export default function CourseForm({ course, onClose }: CourseFormProps) {
           maxLength={50}
           required
         />
-        <span className="text-danger">{errors.duration?.message}</span>
+
+        <span className="text-danger">
+          {errors.duration?.message}
+        </span>
       </label>
 
+      {/* Image URL */}
       <label>
         Image URL (optional)
+
         <input
           type="url"
           {...register('imageUrl')}
           className={field}
           placeholder="https://example.com/course.jpg"
         />
-        <span className="text-danger">{errors.imageUrl?.message}</span>
+
+        <span className="text-danger">
+          {errors.imageUrl?.message}
+        </span>
       </label>
 
+      {/* Description */}
       <label className="sm:col-span-2">
         Description
+
         <textarea
           {...register('description')}
           rows={5}
@@ -148,17 +221,16 @@ export default function CourseForm({ course, onClose }: CourseFormProps) {
           required
           maxLength={5000}
         />
-        <span className="text-danger">{errors.description?.message}</span>
+
+        <span className="text-danger">
+          {errors.description?.message}
+        </span>
       </label>
 
-      {save.error && (
-        <p role="alert" className="text-danger sm:col-span-2">
-          {save.error.message}
-        </p>
-      )}
-
+      {/* Actions */}
       <div className="flex items-center gap-5 sm:col-span-2">
         <button
+          type="submit"
           disabled={save.isPending}
           className="rounded-lg bg-primary px-5 py-3 text-white hover:bg-primary-hover disabled:opacity-50"
         >
@@ -168,13 +240,16 @@ export default function CourseForm({ course, onClose }: CourseFormProps) {
               ? 'Save Changes'
               : 'Create Course'}
         </button>
+
         {!save.isPending &&
           (onClose ? (
             <button type="button" onClick={onClose}>
               Cancel
             </button>
           ) : (
-            <Link href="/dashboard/instructor/courses">Cancel</Link>
+            <Link href="/dashboard/instructor/courses">
+              Cancel
+            </Link>
           ))}
       </div>
     </form>

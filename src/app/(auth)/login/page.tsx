@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
+import { toast } from 'sonner';
 import {
   GraduationCap,
   Eye,
@@ -25,7 +26,6 @@ export default function LoginPage() {
   const queryClient = useQueryClient();
 
   const [showPassword, setShowPassword] = useState(false);
-  const [googleError, setGoogleError] = useState('');
 
   const {
     register,
@@ -35,7 +35,7 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
   });
 
-  const { mutate, isPending, error } = useMutation({
+  const { mutate, isPending } = useMutation({
     mutationFn: async (data: LoginInput | { credential: string }) => {
       const endpoint = 'credential' in data
         ? '/api/auth/google'
@@ -50,10 +50,12 @@ export default function LoginPage() {
         body: JSON.stringify(data),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Login failed');
+      if (!response.ok || !result?.success) {
+        throw new Error(
+          result?.message || 'Login failed. Please try again.'
+        );
       }
 
       return result.data;
@@ -61,6 +63,8 @@ export default function LoginPage() {
 
     onSuccess: (user) => {
       queryClient.setQueryData(['auth-user'], user);
+
+      toast.success('Login successful');
 
       const params = new URLSearchParams(window.location.search);
       const redirect = params.get('redirect');
@@ -84,10 +88,13 @@ export default function LoginPage() {
 
       router.replace(dashboard);
     },
+
+    onError: (error) => {
+      toast.error(error.message);
+    },
   });
 
   function onSubmit(data: LoginInput) {
-    setGoogleError('');
     mutate(data);
   }
 
@@ -118,16 +125,6 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* Error Message */}
-        {(error || googleError) && (
-          <div
-            role="alert"
-            className="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-danger"
-          >
-            {googleError || error?.message}
-          </div>
-        )}
-
         {/* Google Login */}
         {googleClientId && (
           <>
@@ -139,17 +136,15 @@ export default function LoginPage() {
                 <GoogleLogin
                   onSuccess={(response) => {
                     if (response.credential) {
-                      setGoogleError('');
-
                       mutate({
                         credential: response.credential,
                       });
                     } else {
-                      setGoogleError('Google login failed');
+                      toast.error('Google login failed');
                     }
                   }}
                   onError={() => {
-                    setGoogleError('Google login failed');
+                    toast.error('Google login failed');
                   }}
                   text="signin_with"
                   shape="rectangular"

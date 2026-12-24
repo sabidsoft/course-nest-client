@@ -1,8 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { usePathname } from 'next/navigation';
 import {
   GraduationCap,
   LayoutDashboard,
@@ -16,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useLogout } from '@/hooks/useLogout';
 
 const menuItems = {
   STUDENT: [
@@ -88,32 +88,14 @@ interface SidebarProps {
   onClose: () => void;
 }
 
-export default function Sidebar({ isOpen, onClose }: SidebarProps) {
+export default function Sidebar({
+  isOpen,
+  onClose,
+}: SidebarProps) {
   const { user } = useAuth();
 
   const pathname = usePathname();
-  const router = useRouter();
-  const queryClient = useQueryClient();
-
-  const logoutMutation = useMutation({
-    mutationFn: async () => {
-      const response = await fetch('/api/auth/logout', {
-        method: 'POST',
-        credentials: 'include',
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Logout failed');
-      }
-    },
-
-    onSuccess: () => {
-      queryClient.clear();
-      router.replace('/');
-    },
-  });
+  const logout = useLogout();
 
   if (!user) {
     return null;
@@ -141,7 +123,10 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       >
         {/* Logo */}
         <div className="flex h-20 shrink-0 items-center justify-between border-b border-border px-6">
-          <Link href="/" className="flex items-center gap-2">
+          <Link
+            href="/"
+            className="flex items-center gap-2"
+          >
             <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-white">
               <GraduationCap size={26} />
             </div>
@@ -184,6 +169,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                   }`}
                 >
                   <item.icon size={20} />
+
                   {item.label}
                 </Link>
               );
@@ -202,22 +188,17 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             Back to Home
           </Link>
 
+          {/* Logout */}
           <button
             type="button"
-            onClick={() => logoutMutation.mutate()}
-            disabled={logoutMutation.isPending}
+            onClick={() => logout.mutate()}
+            disabled={logout.isPending}
             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-danger transition-colors hover:bg-red-50 disabled:opacity-50"
           >
             <LogOut size={20} />
 
-            {logoutMutation.isPending ? 'Logging out...' : 'Logout'}
+            {logout.isPending ? 'Logging out...' : 'Logout'}
           </button>
-
-          {logoutMutation.isError && (
-            <p className="px-4 text-sm text-danger">
-              {logoutMutation.error.message}
-            </p>
-          )}
         </div>
       </aside>
     </>

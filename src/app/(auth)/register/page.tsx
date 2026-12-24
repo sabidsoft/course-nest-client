@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import {
   GraduationCap,
   Eye,
@@ -30,7 +31,7 @@ export default function RegisterPage() {
     resolver: zodResolver(registerSchema),
   });
 
-  const { mutate, isPending, error } = useMutation({
+  const { mutate, isPending } = useMutation({
     mutationFn: async (data: RegisterInput) => {
       const response = await fetch('/api/auth/register', {
         method: 'POST',
@@ -50,7 +51,13 @@ export default function RegisterPage() {
     },
 
     onSuccess: () => {
-      router.push('/login');
+      toast.success('Account created. Please log in.');
+
+      router.replace('/login');
+    },
+
+    onError: (error) => {
+      toast.error(error.message);
     },
   });
 
@@ -84,16 +91,6 @@ export default function RegisterPage() {
             Start your learning journey with CourseNest.
           </p>
         </div>
-
-        {/* Server Error */}
-        {error && (
-          <div
-            role="alert"
-            className="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-danger"
-          >
-            {error.message}
-          </div>
-        )}
 
         {/* Registration Form */}
         <form

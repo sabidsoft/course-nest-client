@@ -1,5 +1,6 @@
 'use client';
 
+import { toast } from 'sonner';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -43,10 +44,12 @@ function Checkout() {
     queryFn: async (): Promise<Course> => {
       const response = await fetch(`/api/courses/${id}`);
 
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Failed to load course');
+      if (!response.ok || !result?.success) {
+        throw new Error(
+          result?.message || 'Failed to load course'
+        );
       }
 
       return result.data;
@@ -76,16 +79,32 @@ function Checkout() {
         }),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Enrollment failed');
+      if (!response.ok || !result?.success) {
+        throw new Error(
+          result?.message || 'Enrollment failed'
+        );
       }
 
       return result.data;
     },
 
+    onSuccess: () => {
+      toast.success(
+        'Enrollment created. Complete payment to confirm.'
+      );
+    },
+
+    onError: (error) => {
+      toast.error(error.message);
+    },
+
     onSettled: () => {
+      queryClient.invalidateQueries({
+        queryKey: ['student-dashboard'],
+      });
+
       return queryClient.invalidateQueries({
         queryKey: ['enrollments'],
       });
@@ -111,26 +130,35 @@ function Checkout() {
         }),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Checkout failed');
+      if (!response.ok || !result?.success) {
+        throw new Error(
+          result?.message || 'Checkout failed'
+        );
       }
 
       const { checkoutUrl, paymentId } = result.data;
 
       const url = new URL(checkoutUrl);
 
-      if (url.origin !== 'https://sandbox.sslcommerz.com') {
+      if (
+        url.protocol !== 'https:' ||
+        url.origin !== 'https://sandbox.sslcommerz.com'
+      ) {
         throw new Error('Invalid payment gateway URL');
       }
 
       sessionStorage.setItem('paymentId', paymentId);
 
+      toast.info('Opening SSLCommerz...');
+
       window.location.assign(url.href);
     },
 
-    onError: () => {
+    onError: (error) => {
+      toast.error(error.message);
+
       return queryClient.invalidateQueries({
         queryKey: ['enrollments'],
       });
@@ -141,7 +169,9 @@ function Checkout() {
   if (course.isError || mine.isError) {
     return (
       <div className="py-24 text-center">
-        <p className="text-danger">Unable to load checkout.</p>
+        <p className="text-danger">
+          Unable to load checkout.
+        </p>
 
         <button
           onClick={() => window.location.reload()}
@@ -157,7 +187,9 @@ function Checkout() {
   if (course.isPending || mine.isPending) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <p className="text-muted">Loading checkout...</p>
+        <p className="text-muted">
+          Loading checkout...
+        </p>
       </div>
     );
   }
@@ -200,7 +232,9 @@ function Checkout() {
           </p>
 
           <div className="mt-5 flex items-center justify-between border-t border-indigo-200 pt-4">
-            <span className="font-semibold">Total Amount</span>
+            <span className="font-semibold">
+              Total Amount
+            </span>
 
             <span className="text-2xl font-bold text-primary">
               ৳{(
@@ -223,8 +257,11 @@ function Checkout() {
           </button>
         ) : payable && !review ? (
           <form
-            onSubmit={handleSubmit((values) => pay.mutate(values))}
+            onSubmit={handleSubmit((values) =>
+              pay.mutate(values)
+            )}
             className="space-y-5"
+            noValidate
           >
             <h2 className="text-lg font-bold">
               Billing Information
@@ -341,12 +378,7 @@ function Checkout() {
           </div>
         )}
 
-        {/* Error Message */}
-        <p role="alert" className="mt-4 text-sm text-danger">
-          {pay.error?.message ||
-            (!enrollment && enroll.error?.message)}
-        </p>
-
+        {/* Payment History */}
         <Link
           href="/dashboard/student/payments"
           className="mt-5 block text-center text-sm font-semibold text-primary"
